@@ -6,6 +6,7 @@ use std::fs::File;
 use std::sync::OnceLock;
 use regex::Regex;
 use serde_json::{Value};
+use serde_json::value::RawValue;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EndpointDetails {
@@ -19,7 +20,7 @@ pub struct EndpointDetails {
     pub headers: Option<HashMap<String, String>>,
     pub params: Option<HashMap<String, String>>,
     // pub body: Option<HashMap<String, Value>>,
-    pub body: Option<Value>,
+    pub body: Option<HashMap<String, Box<RawValue>>>,
 }
 
 const TIMEOUT:u64 = 10;
@@ -115,6 +116,9 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
         }
     }
 
+
+    println!("body: {:#?}", endpoint_details.body);
+
     // let mut body = HashMap::new();
             
     // if let Some(body_map) = &endpoint_details.body {
@@ -124,7 +128,14 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
     //     }
     // }
 
+    
     let mut body = &endpoint_details.body;
+
+
+
+    // let body = if let Some(body_str) = endpoint_details.body.as_deref() {
+    //     serde_json::Value = serde_json::from_str(body_str)?;
+    // }
 
     if debug {
         println!("endpoint_details parsed: {:#?}", endpoint_details);

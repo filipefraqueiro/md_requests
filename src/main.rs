@@ -11,13 +11,13 @@ use crate::md_requests::make_request;
 #[command(author, version, about, long_about = None)]
 struct Cli {
     // Path to the .env file
-    #[arg(long, default_value = ".env")]
+    #[arg(short, long, default_value = ".env", help = "The -env filename")]
     env_filename: String,
     // Path to the endpoints JSON file
-    #[arg(short, long)]
+    #[arg(short, long, default_value = "test.json", help = "The filename containing the Endpoins")]
     filename: String,
     // Endpoint name to call
-    #[arg(short, long)]
+    #[arg(long, default_value = "NASA_NEO_FEED")]
     endpoint: String,
     // Extra key=value pairs passed to the request (e.g. lat=40.7 lon=-74.0)
     #[arg(trailing_var_arg = true)]
@@ -27,6 +27,7 @@ struct Cli {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
+    // println!("{:#?}", cli);
 
     // read .env
     // dotenvy::dotenv()?;
@@ -37,6 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let debug: bool = false;
 
     let mut kargs: HashMap<String, String> = env::vars().collect();
+    // println!("{:#?}", kargs);
 
     // remaining positional args are key=value pairs that override/extend kargs
     for arg in &cli.kargs {
