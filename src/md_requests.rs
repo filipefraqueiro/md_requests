@@ -5,7 +5,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use std::fs::File;
 use std::sync::OnceLock;
 use regex::Regex;
-use serde_json::{Value};
+use serde_json::{value::to_raw_value, Value};
 use serde_json::value::RawValue;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -19,7 +19,7 @@ pub struct EndpointDetails {
     pub request_method: String,
     pub headers: Option<HashMap<String, String>>,
     pub params: Option<HashMap<String, String>>,
-    // pub body: Option<HashMap<String, Value>>,
+    // pub params: Option<HashMap<String, Box<RawValue>>>,
     pub body: Option<HashMap<String, Box<RawValue>>>,
 }
 
@@ -42,7 +42,9 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
         url_base = endpoint_details.url_base,
         endpoint = endpoint_details.endpoint,
     );
-    // println!("url: {}", url);
+    if debug {
+        println!("URL: {:#?}", url);
+    }
 
     let client = reqwest::Client::new();
     
@@ -72,10 +74,8 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
         "parameter" => {
             endpoint_details.params
                 .get_or_insert_with(HashMap::new)
-                .insert(
-                    endpoint_details.auth_key.clone(),
-                    endpoint_details.auth_value.clone()
-                );
+                // .insert(endpoint_details.auth_key.clone(), to_raw_value(&endpoint_details.auth_value)?);
+                .insert(endpoint_details.auth_key.clone(), endpoint_details.auth_value.clone());
         },
         _ => {
             // println!("Other auth position");
@@ -106,6 +106,10 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
             }
         }
     }
+
+    if debug {
+        println!("Headers parsed: {:#?}", headers);
+    }
     
     let mut params = HashMap::new();
             
@@ -116,30 +120,29 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
         }
     }
 
-
-    println!("body: {:#?}", endpoint_details.body);
-
-    // let mut body = HashMap::new();
-            
-    // if let Some(body_map) = &endpoint_details.body {
-    //     for (key, value) in body_map {
-    //         let val = format_template(value, &kargs);
-    //         body.insert(key, val);
-    //     }
-    // }
-
-    
-    let mut body = &endpoint_details.body;
-
-
-
-    // let body = if let Some(body_str) = endpoint_details.body.as_deref() {
-    //     serde_json::Value = serde_json::from_str(body_str)?;
-    // }
+    // let params = endpoint_details
+    //     .params
+    //     .as_ref()
+    //     .map(|p| format_body(p, &kargs))
+    //     .transpose()?;
 
     if debug {
-        println!("endpoint_details parsed: {:#?}", endpoint_details);
+        println!("Request Parameters: {:#?}", params);
     }
+
+    let body = endpoint_details
+        .body
+        .as_ref()
+        .map(|b| format_body(b, &kargs))
+        .transpose()?;
+    
+    if debug {
+        println!("Request Body: {:#?}", body);
+    }
+
+    // if debug {
+    //     println!("endpoint_details parsed: {:#?}", endpoint_details);
+    // }
     
     match &*endpoint_details.request_method {
         "GET" => {
@@ -221,6 +224,26 @@ pub fn format_template(template: &str, vars: &HashMap<String, String>) -> String
         .into_owned()
 }
 
+fn format_value(v: Value, vars: &HashMap<String, String>) -> Value {
+    match v {
+        Value::String(s) => Value::String(format_template(&s, vars)),
+        Value::Array(a) => Value::Array(a.into_iter().map(|x| format_value(x, vars)).collect()),
+        Value::Object(o) => Value::Object(
+            o.into_iter().map(|(k, x)| (k, format_value(x, vars))).collect(),
+        ),
+        other => other,
+    }
+}
+
+pub fn format_body(body: &HashMap<String, Box<RawValue>>, vars: &HashMap<String, String>) -> Result<HashMap<String, Box<RawValue>>, serde_json::Error> {
+    body.iter()
+        .map(|(k, raw)| {
+            let v: Value = serde_json::from_str(raw.get())?;
+            Ok((k.clone(), to_raw_value(&format_value(v, vars))?))
+        })
+        .collect()
+}
+
 pub fn load_enpoints(filename: &str) -> Result<HashMap<String, EndpointDetails>, Box<dyn std::error::Error>> {
     // let cwd = std::env::current_dir().unwrap_or_default();
     // eprintln!("Attempting to open '{filename}' relative to CWD: {}", cwd.display());
@@ -231,28 +254,3 @@ pub fn load_enpoints(filename: &str) -> Result<HashMap<String, EndpointDetails>,
     
     Ok(endpoints)
 }
-
-// #[tokio::main]
-// async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//     // read .env
-//     dotenvy::dotenv()?;
-//     let mut kargs: HashMap<String, String> = env::vars().collect();
-
-//     let filename: &str = "test.json";
-//     let endpoint: String = String::from("owners");
-//     // kargs.insert("lat".to_string(), "".to_string());
-//     // kargs.insert("lon".to_string(), "".to_string());
-//     // kargs.insert("dist".to_string(), "5".to_string());
-
-//     // Explicit scope to limit the file's lifetime
-//     let endpoints = load_enpoints(filename)?;
-
-//     if let Some(endpoint_details) = endpoints.get(&endpoint) {
-//         // println!("{:#?}", endpoint_details);
-//         _ = make_request(endpoint_details.clone(), Some(5), &kargs).await?;
-//     } else {
-//         println!("Endpoint {} not found", endpoint);
-//     }    
-
-//     Ok(())
-// }

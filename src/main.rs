@@ -22,6 +22,8 @@ struct Cli {
     // Extra key=value pairs passed to the request (e.g. lat=40.7 lon=-74.0)
     #[arg(trailing_var_arg = true)]
     kargs: Vec<String>,
+    #[clap(short, long, help = "Debug")]
+    debug: bool,
 }
 
 #[tokio::main]
@@ -35,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("Warning: failed to load env file: {e}");
     }
 
-    let debug: bool = false;
+    let debug: bool = cli.debug;
 
     let mut kargs: HashMap<String, String> = env::vars().collect();
     // println!("{:#?}", kargs);
