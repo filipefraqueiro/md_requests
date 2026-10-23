@@ -11,13 +11,13 @@ use crate::md_requests::make_request;
 #[command(author, version, about, long_about = None)]
 struct Cli {
     // Path to the .env file
-    #[arg(short, long, default_value = ".env", help = "The -env filename")]
-    env_filename: String,
+    #[arg(long, default_value = ".env", help = "The -env filename")]
+    env_file: String,
     // Path to the endpoints JSON file
     #[arg(short, long, default_value = "test.json", help = "The filename containing the Endpoins")]
-    filename: String,
+    file: String,
     // Endpoint name to call
-    #[arg(long, default_value = "NASA_NEO_FEED")]
+    #[arg(short, long, default_value = "NASA_NEO_FEED")]
     endpoint: String,
     // Extra key=value pairs passed to the request (e.g. lat=40.7 lon=-74.0)
     #[arg(trailing_var_arg = true)]
@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // read .env
     // dotenvy::dotenv()?;
-    if let Err(e) = dotenvy::from_filename(&cli.env_filename) {
+    if let Err(e) = dotenvy::from_filename(&cli.env_file) {
         eprintln!("Warning: failed to load env file: {e}");
     }
 
@@ -52,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Explicit scope to limit the file's lifetime
-    let endpoints = load_enpoints(&cli.filename)?;
+    let endpoints = load_enpoints(&cli.file)?;
 
     if let Some(endpoint_details) = endpoints.get(&cli.endpoint) {
         // println!("{:#?}", endpoint_details);

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::time::Duration;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use std::fs::File;
 use std::sync::OnceLock;
@@ -18,12 +18,43 @@ pub struct EndpointDetails {
     #[serde(rename = "method")]
     pub request_method: String,
     pub headers: Option<HashMap<String, String>>,
+    #[serde(default, deserialize_with = "de_params")]
     pub params: Option<HashMap<String, String>>,
     // pub params: Option<HashMap<String, Box<RawValue>>>,
     pub body: Option<HashMap<String, Box<RawValue>>>,
 }
 
 const TIMEOUT:u64 = 10;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Scalar {
+    Str(String),
+    Int(i64),
+    UInt(u64),
+    Float(f64),
+    Bool(bool),
+}
+
+impl Scalar {
+    fn into_string(self) -> String {
+        match self {
+            Scalar::Str(s) => s,
+            Scalar::Int(i) => i.to_string(),
+            Scalar::UInt(u) => u.to_string(),
+            Scalar::Float(f) => f.to_string(),
+            Scalar::Bool(b) => b.to_string(),
+        }
+    }
+}
+
+fn de_params<'de, D>(de: D) -> Result<Option<HashMap<String, String>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<HashMap<String, Scalar>>::deserialize(de)?;
+    Ok(opt.map(|m| m.into_iter().map(|(k, v)| (k, v.into_string())).collect()))
+}
 
 pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Option<u64>, kargs: &HashMap<String, String>, debug: Option<bool>) -> Result<Value, anyhow::Error> {
     // println!("endpoint_details: {:#?}", endpoint_details);
