@@ -21,7 +21,7 @@ pub struct EndpointDetails {
     #[serde(default, deserialize_with = "de_params")]
     pub params: Option<HashMap<String, String>>,
     // pub params: Option<HashMap<String, Box<RawValue>>>,
-    pub body: Option<HashMap<String, Box<RawValue>>>,
+    pub body: Option<HashMap<String, Value>>,
 }
 
 const TIMEOUT:u64 = 10;
@@ -266,13 +266,10 @@ fn format_value(v: Value, vars: &HashMap<String, String>) -> Value {
     }
 }
 
-pub fn format_body(body: &HashMap<String, Box<RawValue>>, vars: &HashMap<String, String>) -> Result<HashMap<String, Box<RawValue>>, serde_json::Error> {
-    body.iter()
-        .map(|(k, raw)| {
-            let v: Value = serde_json::from_str(raw.get())?;
-            Ok((k.clone(), to_raw_value(&format_value(v, vars))?))
-        })
-        .collect()
+pub fn format_body(body: &HashMap<String, Value>, vars: &HashMap<String, String>) -> Result<HashMap<String, Value>, serde_json::Error> {
+    Ok(body.iter()
+        .map(|(k, v)| (k.clone(), format_value(v.clone(), vars)))
+        .collect())
 }
 
 pub fn load_enpoints(filename: &str) -> Result<HashMap<String, EndpointDetails>, Box<dyn std::error::Error>> {
