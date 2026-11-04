@@ -4,7 +4,7 @@ import time
 import argparse
 import os
 from dotenv import load_dotenv
-    
+
 TIMEOUT = 15
 VERIFY_SSL = True
 #
@@ -21,11 +21,9 @@ def format_data(original, **kargs):
                 pass
         elif isinstance(value, dict):
             out[key] = format_data(value, **kargs)
-        else:        
+        else:
             out[key] = value
-        
-    print(out)
-    
+
     return out
 #
 #
@@ -57,7 +55,7 @@ def make_request(endpoint_details:dict, print_:bool=False, timeout:int=TIMEOUT, 
         dict: The JSON-decoded response from the API if successful (status code 200),
               or an error dictionary with status code and message otherwise.
     """
-    
+
     time_i = time.time()
 
     if not endpoint_details:
@@ -174,7 +172,7 @@ if __name__ == "__main__":
         required=True,
         help="A string value",
     )
-    
+
     parser.add_argument(
         "-d",
         "--debug",
@@ -190,7 +188,7 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    
+
     dot_env_file = ".env"
 
     load_dotenv()
@@ -201,12 +199,12 @@ if __name__ == "__main__":
     for pair in args.pairs:
         key, value = pair.split("=", 1)
         kargs[key] = value
-    
+
     # print(kargs)
-    
+
     endpoints = json.load(args.file)
-    
+
     endpoint_details = endpoints.get(args.endpoint)
-    
+
     out = make_request(endpoint_details, print_=args.debug, **kargs)
     print(json.dumps(out, indent=4))
