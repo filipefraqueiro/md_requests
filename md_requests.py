@@ -4,7 +4,8 @@ import time
 import argparse
 import os
 from dotenv import load_dotenv
-
+from urllib.parse import quot
+    
 TIMEOUT = 15
 VERIFY_SSL = True
 #
@@ -21,10 +22,20 @@ def format_data(original, **kargs):
                 pass
         elif isinstance(value, dict):
             out[key] = format_data(value, **kargs)
-        else:
+        else:        
             out[key] = value
 
     return out
+#
+#
+#
+def escape_endpoint_args(args:dict=None):
+    args_out = dict()
+    if args:
+        for key, value in args.items():
+            args_out[key] = quote(value)
+
+    return args_out
 #
 #
 #
@@ -55,7 +66,7 @@ def make_request(endpoint_details:dict, print_:bool=False, timeout:int=TIMEOUT, 
         dict: The JSON-decoded response from the API if successful (status code 200),
               or an error dictionary with status code and message otherwise.
     """
-
+    
     time_i = time.time()
 
     if not endpoint_details:
@@ -71,7 +82,8 @@ def make_request(endpoint_details:dict, print_:bool=False, timeout:int=TIMEOUT, 
 
     method = endpoint_details.get("method", "GET")
 
-    endpoint = endpoint_details.get("endpoint", "").format(**kargs)
+    endpoint_kargs = escape_endpoint_args(kargs)
+    endpoint = endpoint_details.get("endpoint", "").format(**endpoint_kargs)
 
     url = f"{url_base}{endpoint}"
 
@@ -172,7 +184,7 @@ if __name__ == "__main__":
         required=True,
         help="A string value",
     )
-
+    
     parser.add_argument(
         "-d",
         "--debug",
@@ -188,7 +200,7 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-
+    
     dot_env_file = ".env"
 
     load_dotenv()
@@ -199,12 +211,12 @@ if __name__ == "__main__":
     for pair in args.pairs:
         key, value = pair.split("=", 1)
         kargs[key] = value
-
+    
     # print(kargs)
-
+    
     endpoints = json.load(args.file)
-
+    
     endpoint_details = endpoints.get(args.endpoint)
-
+    
     out = make_request(endpoint_details, print_=args.debug, **kargs)
     print(json.dumps(out, indent=4))
