@@ -4,7 +4,7 @@ import time
 import argparse
 import os
 from dotenv import load_dotenv
-from urllib.parse import quot
+from urllib.parse import quote
     
 TIMEOUT = 15
 VERIFY_SSL = True
