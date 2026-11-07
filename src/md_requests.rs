@@ -5,7 +5,8 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use std::fs::File;
 use std::sync::OnceLock;
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{json, Value};
+use anyhow::Result;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EndpointDetails {
@@ -55,7 +56,7 @@ where
     Ok(opt.map(|m| m.into_iter().map(|(k, v)| (k, v.into_string())).collect()))
 }
 
-pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Option<u64>, kargs: &HashMap<String, String>, debug: Option<bool>) -> Result<Value, anyhow::Error> {
+pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Option<u64>, kargs: &HashMap<String, String>, debug: Option<bool>, return_headers: Option<bool>) -> Result<Value, anyhow::Error> {
     // println!("endpoint_details: {:#?}", endpoint_details);
     let debug = debug.unwrap_or(false);
 
@@ -177,6 +178,7 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
     match &*endpoint_details.request_method {
         "GET" => {
             if debug { println!("GET")};
+
             let res = client.get(url)
                 .timeout(timeout)
                 .headers(headers)
@@ -185,16 +187,31 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
                 .await?;
 
             if debug { println!("{:#?}", res)};
+
             let status = res.status();
             
             if status.is_success() {
+                let resp_headers = res.headers().clone();
+
                 // try to parse as JSON, fall back to wrapping the text
                 let json: Value = res.json().await
                     .unwrap_or_else(|_| {
                         serde_json::json!({ "text": "non-json response" })
                     });
                 // println!("{:#?}", json);
-                return Ok(json);
+                if return_headers.unwrap_or(false) {
+                    let resp_headers: HashMap<String, String> = resp_headers
+                        .iter()
+                        .map(|(k, v)| (k.to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned()))
+                        .collect();
+
+                    Ok(json!({
+                        "data": json,
+                        "headers": resp_headers,
+                    }))
+                } else {
+                    Ok(json)
+                }
             } else {
                 let text = res.text().await?;
                 return Err(anyhow::anyhow!("Request failed [{}]: {}", status, text));

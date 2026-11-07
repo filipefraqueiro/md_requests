@@ -24,6 +24,8 @@ struct Cli {
     kargs: Vec<String>,
     #[clap(short, long, help = "Debug")]
     debug: bool,
+    #[clap(short, long, help = "Return Headers")]
+    return_headers: bool,
 }
 
 #[tokio::main]
@@ -36,8 +38,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = dotenvy::from_filename(&cli.env_file) {
         eprintln!("Warning: failed to load env file: {e}");
     }
-
-    let debug: bool = cli.debug;
 
     let mut kargs: HashMap<String, String> = env::vars().collect();
     // println!("{:#?}", kargs);
@@ -56,7 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(endpoint_details) = endpoints.get(&cli.endpoint) {
         // println!("{:#?}", endpoint_details);
-        let output = make_request(endpoint_details.clone(), Some(5), &kargs, Some(debug)).await?;
+        let output = make_request(endpoint_details.clone(), Some(5), &kargs, Some(cli.debug), Some(cli.return_headers)).await?;
         println!("{:#}", output);
     } else {
         println!("Endpoint {} not found", cli.endpoint);
