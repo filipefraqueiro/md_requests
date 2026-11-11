@@ -189,32 +189,20 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
             if debug { println!("{:#?}", res)};
 
             let status = res.status();
+            let resp_headers = res.headers().clone();
+            let body = res.text().await?;
             
             if status.is_success() {
-                let resp_headers = res.headers().clone();
-
                 // try to parse as JSON, fall back to wrapping the text
-                let json: Value = res.json().await
-                    .unwrap_or_else(|_| {
-                        serde_json::json!({ "text": "non-json response" })
-                    });
+                let json: Value = serde_json::from_str(&body)
+                    .unwrap_or_else(|_| serde_json::json!({ "text": body }));
                 // println!("{:#?}", json);
-                if return_headers.unwrap_or(false) {
-                    let resp_headers: HashMap<String, String> = resp_headers
-                        .iter()
-                        .map(|(k, v)| (k.to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned()))
-                        .collect();
 
-                    Ok(json!({
-                        "data": json,
-                        "headers": resp_headers,
-                    }))
-                } else {
-                    Ok(json)
-                }
-            } else {
-                let text = res.text().await?;
-                return Err(anyhow::anyhow!("Request failed [{}]: {}", status, text));
+                Ok(build_response(json, status, &resp_headers,  return_headers.unwrap_or(false), false))
+            }
+            else {
+                // return Err(anyhow::anyhow!("Request failed [{}]: {}", status, body));
+                Ok(build_response(body.into(), status, &resp_headers,  return_headers.unwrap_or(false), true))
             }
         },
         "POST" => {
@@ -228,18 +216,19 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
             
             if debug { println!("{:#?}", res)};
             let status = res.status();
+            let resp_headers = res.headers().clone();
+            let body = res.text().await?;
 
             if status.is_success() {
                 // try to parse as JSON, fall back to wrapping the text
-                let json: Value = res.json().await
-                    .unwrap_or_else(|_| {
-                        serde_json::json!({ "text": "non-json response" })
-                    });
+                let json: Value = serde_json::from_str(&body)
+                    .unwrap_or_else(|_| serde_json::json!({ "text": body }));
                 // println!("{:#?}", json);
-                return Ok(json);
-            } else {
-                let text = res.text().await?;
-                return Err(anyhow::anyhow!("Request failed [{}]: {}", status, text));
+                Ok(build_response(json, status, &resp_headers,  return_headers.unwrap_or(false), false))
+            }
+            else {
+                // return Err(anyhow::anyhow!("Request failed [{}]: {}", status, body));
+                Ok(build_response(body.into(), status, &resp_headers,  return_headers.unwrap_or(false), true))
             }
         },
         _ => {
@@ -249,6 +238,30 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
     }
 
     // Ok(Value::Null)
+}
+
+fn build_response(data: Value, status: reqwest::StatusCode, headers: &HeaderMap, return_headers: bool, return_status: bool) -> Value {
+    let mut out = json!({ "data": data });
+
+    if return_headers {
+        out["headers"] = json!(headers_to_map(headers));
+    }
+    if return_status {
+        out["status"] = json!(status.as_u16());
+    }
+    out
+}
+
+fn headers_to_map(headers: &HeaderMap) -> HashMap<String, String> {
+    headers
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        })
+        .collect()
 }
 
 fn placeholder_regex() -> &'static Regex {
