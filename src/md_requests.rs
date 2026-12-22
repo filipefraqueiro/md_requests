@@ -205,9 +205,16 @@ pub async fn make_request(mut endpoint_details: EndpointDetails, timeout_: Optio
                 Ok(build_response(body.into(), status, &resp_headers,  return_headers.unwrap_or(false), true))
             }
         },
-        "POST" => {
-            if debug { println!("POST")};
-            let res = client.post(url)
+        method @ ("POST" | "PUT" | "PATCH") => {
+            if debug { println!("{method}") };
+
+            let builder = match method {
+                "POST" => client.post(url),
+                "PUT" => client.put(url),
+                _ => client.patch(url),
+            };
+
+            let res = builder
                 .timeout(timeout)
                 .headers(headers)
                 .json(&body)
